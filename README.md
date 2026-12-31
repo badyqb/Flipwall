@@ -113,7 +113,7 @@ If there is no sound, press OK on the remote, then choose **Show the board**. Ma
 
 Press **Edit** beside a theme to rewrite, add or delete its messages. Long messages wrap by themselves, and return starts a new line. **Show on the TV now** puts one message up without saving it.
 
-The built-in themes are health, exam study (PSLE, Singapore's primary school exam), Ramadan and family. To swap them for your own, edit `LIBRARY` in `public/index.html`. If you rename a theme, change `THEMES` in `worker.js` too.
+The built-in themes are health and family. To swap them for your own, edit `LIBRARY` in `public/index.html`. If you rename a theme, change `THEMES` in `worker.js` too.
 
 ## Using less power
 

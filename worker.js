@@ -17,7 +17,7 @@ const ALLOWED = {
   sound: ['soft', 'softer', 'verysoft', 'nextroom', 'off'],
 };
 // Themes whose messages can be edited. Only edited ones are saved
-const THEMES = ['health', 'psle', 'ramadan', 'family'];
+const THEMES = ['health', 'family'];
 const OLD_SOUNDS = { normal: 'softer', ambient: 'verysoft' };
 
 const texts = list => list.filter(m => typeof m === 'string').map(m => m.toUpperCase().trim().slice(0, 140)).filter(Boolean).slice(0, 300);
