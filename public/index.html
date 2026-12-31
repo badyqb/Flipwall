@@ -1,0 +1,397 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#141414">
+<title>Flipwall</title>
+<link rel="icon" type="image/png" href="icon.png">
+<link rel="apple-touch-icon" href="icon.png">
+<link rel="manifest" href="remote.webmanifest">
+<link rel="preload" href="figtree.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="shared.css">
+<style>
+@font-face{font-family:'DM Mono';src:url(dm-mono.woff2) format('woff2');font-weight:500;font-display:swap}
+@font-face{font-family:'Schibsted Grotesk';src:url(schibsted.woff2) format('woff2');font-weight:700;font-display:swap}
+header{background:var(--ink);color:#fff;padding:16px 16px 12px;position:sticky;top:-58px;z-index:2}
+header>*,main{max-width:560px;margin-inline:auto}
+.top{height:44px;display:flex;justify-content:space-between;align-items:center;gap:12px;margin-bottom:10px}
+h1{font-size:30px;line-height:1.05}
+#state{font-size:15px;display:flex;align-items:center;gap:8px;text-align:right}
+#state::before{content:"";flex:none;width:10px;height:10px;border-radius:50%;background:#8a8a8a}
+#state.live::before{background:var(--yellow)}
+#state.bad::before{background:#ff5a4d}
+#board{display:block;width:100%!important;height:auto!important;aspect-ratio:100/27;border-radius:8px}
+main{padding:22px 16px calc(40px + env(safe-area-inset-bottom))}
+section+section{margin-top:32px}
+.note{margin-top:8px}
+.note + .set{margin-top:20px}
+.big{display:block;width:100%;min-height:54px;margin-top:12px;border-radius:12px;background:var(--ink);color:var(--yellow);font-weight:800;font-size:18px;text-align:center}
+.big[hidden]{display:none}
+#art{margin-top:12px}
+#art a{display:block;margin-bottom:8px}
+#art img{display:block;width:100%;aspect-ratio:16/9;border-radius:6px}
+h2{font-size:22px;line-height:1.1;margin-bottom:10px}
+h2+.row,.rows{border-bottom:2px solid var(--ink)}
+.rows .row:first-child{border-top-width:2px}
+.set{margin-bottom:16px}
+.set p{font-weight:800;margin-bottom:6px}
+#cats .cat{display:grid;grid-template-columns:minmax(0,1fr) auto;border-top:2px solid var(--ink)}
+#cats .row{border:0}
+.edit{align-self:center;min-width:64px;min-height:48px;font-weight:800;text-decoration:underline;text-align:right}
+dialog{width:100%;max-width:none;height:100%;max-height:none;border:0;padding:0;background:var(--yellow);color:inherit;overflow-y:auto}
+dialog>*{max-width:560px;margin-inline:auto;padding-inline:16px}
+.bar{position:sticky;top:0;z-index:1;display:flex;align-items:center;justify-content:space-between;gap:10px;padding-block:10px;background:var(--yellow)}
+.bar h2{margin:0}
+.bar button{min-height:48px;font-weight:800;padding:0 4px;text-decoration:underline}
+.bar .main{background:var(--ink);color:var(--yellow);border-radius:12px;padding:0 20px;text-decoration:none}
+button:disabled{opacity:.35}
+#lines{list-style:none;padding-block:12px 0}
+#lines button{display:flex;justify-content:space-between;align-items:center;gap:12px;width:100%;min-height:52px;padding:10px 0;border-top:2px solid var(--ink);white-space:pre-line;font-weight:700}
+#lines span{flex:none;text-decoration:underline;font-weight:800}
+.foot{padding-block:0 calc(32px + env(safe-area-inset-bottom))}
+#paper{position:sticky;top:68px}
+#big{display:block;width:100%!important;height:auto!important;aspect-ratio:16/9;border-radius:8px}
+textarea{display:block;width:100%;min-height:96px;margin-top:12px;border:2px solid var(--ink);border-radius:12px;background:#fff;color:inherit;padding:12px 14px;font:700 18px/1.35 Figtree,system-ui,sans-serif;text-transform:uppercase;resize:none}
+textarea:focus-visible{outline:4px solid #fff;outline-offset:2px}
+[hidden]{display:none!important}
+/* On a small screen the demo's TV is right above, so a second board only gets in the way */
+.small > header{display:none}
+</style>
+</head>
+<body>
+<header>
+  <div class="top"><h1>Flipwall</h1><span id="state" role="status">Connecting</span></div>
+  <canvas id="board" aria-hidden="true"></canvas>
+</header>
+<main>
+  <section><h2>What it shows</h2><div class="rows" id="cats"></div>
+  </section>
+  <section><h2>Sound</h2><div class="rows" id="sound"></div></section>
+  <section><h2>Mode</h2>
+    <div class="seg" id="mode"></div>
+    <p class="note" id="modeNote"></p>
+    <div class="set"><p>How dim</p><div class="seg" id="dim"></div></div>
+  </section>
+  <section><h2>Look</h2>
+    <div class="set"><p>Flap style</p><div class="seg" id="style"></div></div>
+    <div class="set"><p>Brick colours</p><div class="seg six" id="bricks"></div></div>
+    <div class="set"><p>New messages every</p><div class="seg" id="cycle"></div></div>
+    <div class="set"><p>Colour</p><div class="seg" id="theme"></div></div>
+    <div class="set"><p>Background</p><div class="seg" id="ground"></div></div>
+    <div class="set"><p>Letter size</p><div class="seg" id="cols"></div></div>
+    <div class="set"><p>Depth and shadow</p><div class="seg" id="depth"></div></div>
+    <div class="set"><p>Spacing</p><div class="seg" id="space"></div></div>
+    <div class="set"><p>Padding around the board</p><div class="seg" id="pad"></div></div>
+    <div class="set"><p>Text</p><div class="seg" id="align"></div></div>
+    <button class="big" id="original">Back to original</button>
+  </section>
+  <section><h2>Pictures for Art Mode</h2>
+    <p>Still pictures of your board for the TV's own Art Mode. They use the messages and settings above.</p>
+    <button class="big" id="make">Make 5 pictures</button>
+    <div id="art" hidden></div>
+    <button class="big" id="save" hidden>Save pictures</button>
+    <p class="note" id="artNote" role="status"></p>
+  </section>
+</main>
+<dialog id="theme-sheet" aria-labelledby="sheetName">
+  <div class="bar"><h2 id="sheetName"></h2><button class="main" id="sheetDone">Done</button></div>
+  <div><button class="big" id="write">Write a message</button></div>
+  <ul id="lines"></ul>
+  <div class="foot"><button class="big" id="reset">Bring back the first messages</button></div>
+</dialog>
+<dialog id="editor" aria-label="Write a message">
+  <div class="bar"><button id="cancel">Cancel</button><button class="main" id="keep">Save</button></div>
+  <div id="paper"><canvas id="big" aria-hidden="true"></canvas></div>
+  <div class="foot"><textarea id="text" maxlength="140" placeholder="Type a message" aria-label="Your message" autocomplete="off"></textarea>
+    <p class="note" id="fit" role="status"></p>
+    <button class="big" id="now">Show on the TV now</button><button class="big" id="del">Delete this message</button></div>
+</dialog>
+<script src="shared.js"></script>
+<script src="board.js"></script>
+<script>
+const LIBRARY = {
+  health: [
+    'DRINK MORE WATER','SLEEP 8 HOURS','MOVE YOUR BODY TODAY',
+    'EAT REAL FOOD','WALK 10K STEPS','REST IS PRODUCTIVE',
+    'NO SUGAR TODAY','BREATHE DEEPLY','STRETCH EVERY HOUR',
+    'SMALL HABITS WIN','HYDRATE FIRST THING','SKIP THE JUNK FOOD',
+    'COOK AT HOME MORE','ONE HEALTHY CHOICE','PROGRESS NOT PERFECT',
+    'BUILD THE HABIT','30 MIN DAILY MOVE','BE KIND TO YOUR BODY',
+    'CONSISTENCY BEATS ALL','EAT LESS MOVE MORE','LESS SCREEN MORE WALK',
+    'MORNING WALK CLEAR MIND','TRACK WHAT YOU EAT','PRIORITIZE SLEEP',
+    'SUGAR IS THE ENEMY','START TODAY NOT MONDAY','YOUR BODY YOUR TEMPLE',
+    'MEAL PREP THIS WEEK','FRESH FOOD FRESH MIND','STAND UP STRETCH NOW',
+  ],
+  psle: [
+    'YOU CAN DO THIS','STUDY HARD PLAY HARD','PRACTICE MAKES PROGRESS',
+    'FOCUS ONE HOUR NOW','REVIEW YOUR MISTAKES','ONE TOPIC AT A TIME',
+    'TAKE SHORT BREAKS','YOU ARE BRILLIANT','BELIEVE IN YOURSELF',
+    'HARD WORK PAYS OFF','LEARN FROM ERRORS','STAY FOCUSED TODAY',
+    'PROUD OF YOUR EFFORT','READ ONE BOOK A WEEK','SEEK HELP EARLY',
+    'PSLE ONE DAY AT A TIME','MATH PRACTICE TODAY','ASK WHEN UNSURE',
+    "UNDERSTAND DON'T CRAM",'WE BELIEVE IN YOU','GOOD NOTES GOOD GRADES',
+    'STAY CALM IN EXAMS','EVERY MARK COUNTS','CHECK YOUR WORK TWICE',
+    'YOU GOT THIS','PROUD OF YOU ALWAYS','DO YOUR BEST TODAY',
+    'KNOWLEDGE IS POWER','NEVER GIVE UP','WE ARE WITH YOU',
+  ],
+  ramadan: [
+    'RAMADAN MUBARAK','FAST WITH INTENTION','PATIENCE IS A VIRTUE',
+    'SEEK FORGIVENESS','GIVE MORE TAKE LESS','PRAY FAJR ON TIME',
+    'READ QURAN DAILY','CHARITY OPENS HEARTS','RAMADAN KAREEM',
+    'IFTAR WITH GRATITUDE','FAST YOUR TONGUE TOO','30 DAYS OF BLESSINGS',
+    'SUHOOR BEFORE FAJR','GIVE SADAQAH TODAY','ALLAH IS WATCHING',
+    'TARAWIH EVERY NIGHT','SEEK LAYLATUL QADR','MAKE DUA FOR FAMILY',
+    'BE THE BEST VERSION','FEED SOMEONE TODAY','QURAN ONE PAGE A DAY',
+    'FORGIVE AND MOVE ON','GRATITUDE BRINGS MORE','DHIKR FILLS THE SOUL',
+    'TAQWA OVER EVERYTHING','PURIFY THE HEART','DUA OPENS ALL DOORS',
+    'HUMBLE IN BLESSINGS','SINS FORGIVEN TONIGHT','THIS MONTH IS A GIFT',
+  ],
+  family: [
+    'WE RISE TOGETHER','FAMILY FIRST ALWAYS','LOVE LOUD EVERY DAY',
+    'HUG MORE WORRY LESS','DINNER TOGETHER','LAUGH EVERY DAY',
+    'MAKE GOOD MEMORIES','TOGETHER WE ARE STRONG','LISTEN MORE TALK LESS',
+    'BE PATIENT WITH LOVE','CELEBRATE SMALL WINS','HOME IS WHERE WE HEAL',
+    'SUPPORT EACH OTHER','CHECK IN EVERY DAY','SAY I LOVE YOU MORE',
+    'PROTECT FAMILY PEACE','GROW TOGETHER DAILY','KINDNESS STARTS HOME',
+    'FORGIVE FAST LOVE HARD','OUR BEST DAYS AHEAD','STAY CLOSE STAY KIND',
+    'GRATEFUL FOR US','FAMILY IS EVERYTHING','BUILD EACH OTHER UP',
+    'ONE TEAM ONE DREAM','THIS FAMILY WINS','WE GOT EACH OTHER',
+    'HOME IS SAFE HERE','CHERISH TODAY','BEST TEAM EVER',
+  ],
+};
+const CATS = [
+  ['health', 'Health and habits', 'Movement, sleep, food, water'],
+  ['psle', 'P6 and PSLE', 'Focus, belief, exam confidence'],
+  ['ramadan', 'Ramadan', 'Fasting, Quran, dua, gratitude'],
+  ['family', 'Family', 'Togetherness, love, one team'],
+  ['own', 'Our own messages', 'Write what you like'],
+];
+const TV = /vidaa|hisense|smart-?tv|hbbtv/i.test(navigator.userAgent);
+if (TV && !DEMO) location.replace('/tv');
+// Visitors to the demo want to try the styles first
+if (location.hash === '#demo-small') document.body.classList.add('small');
+if (DEMO) document.querySelector('section').before(document.getElementById('style').closest('section'));
+
+const $ = id => document.getElementById(id);
+const audio = player();
+let config = { style: 'classic', mode: 'live', dim: 'day', theme: 'black', cols: 22, depth: 'flat', space: 'normal', pad: 'medium', align: 'left', ground: 'normal', bricks: 'toybox', cycle: 30, sound: 'verysoft', cats: ['health'], custom: [], library: {}, messages: [] };
+
+const size = Math.round(Math.min(innerWidth - 32, 560) * Math.min(devicePixelRatio || 1, 3));
+const mini = new Board($('board'), { rows: 2, cols: 14, theme: look(config), width: size, height: Math.round(size * 0.27) });
+
+const row = (id, name, about) => `<button class="row" data-v="${id}"><span class="dot">${TICK}</span><span><b>${name}</b>${about}</span></button>`;
+$('cats').innerHTML = CATS.map(c => `<div class="cat">${row(...c)}<button class="edit" data-e="${c[0]}" aria-label="Edit ${c[1]}">Edit</button></div>`).join('');
+const messagesOf = k => k === 'own' ? config.custom : (config.library || {})[k] || LIBRARY[k] || [];
+$('sound').innerHTML = SOUNDS.map(s => row(...s)).join('');
+for (const key in CHOICES) $(key).innerHTML = CHOICES[key].map(([v, name]) => `<button data-v="${v}">${name}</button>`).join('');
+
+// Settings saved before categories were remembered: work them out from the messages
+function fill(c) {
+  if (!c.cats) {
+    const known = new Set(Object.values(LIBRARY).flat());
+    c.cats = Object.keys(LIBRARY).filter(k => c.messages.some(m => LIBRARY[k].includes(m)));
+    c.custom = c.messages.filter(m => !known.has(m));
+    if (c.custom.length) c.cats.push('own');
+  }
+  return c;
+}
+
+function draw() {
+  const mark = (id, on) => $(id).querySelectorAll('[data-v]').forEach(b => {
+    const yes = on(b.dataset.v);
+    b.classList.toggle('on', yes);
+    b.setAttribute('aria-pressed', yes);
+  });
+  mark('cats', v => config.cats.includes(v));
+  for (const key of ['sound', ...Object.keys(CHOICES)]) mark(key, v => v === String(config[key]));
+  $('modeNote').textContent = config.mode === 'gallery'
+    ? 'Dimmed and silent, with new messages every 10 minutes.'
+    : 'Full brightness, with sound and the timing set below.';
+  showChoices(config, (key, on) => { $(key).parentNode.hidden = !on; });
+  const theme = look(config);
+  if (mini.opts.theme !== theme) mini.setTheme(theme);
+}
+
+function shuffle(list) {
+  for (let i = list.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [list[i], list[j]] = [list[j], list[i]]; }
+  return list;
+}
+
+let synced = false, tvs = 0, old = 0, online = false, failed = false, saving = 0;
+function state() {
+  const el = $('state');
+  el.textContent = failed ? 'Not saved, tap again' : !online ? 'Connecting' : old ? 'Refresh the TV page' : tvs ? 'TV connected' : 'TV not open';
+  el.className = failed || (online && old) ? 'bad' : online && tvs ? 'live' : '';
+}
+
+let queue = Promise.resolve();
+function change(part) {
+  config = { ...config, ...part };
+  if (part.cats || part.custom || part.library) {
+    const pool = config.cats.flatMap(messagesOf);
+    part = { ...part };
+    if (pool.length) part.messages = config.messages = shuffle([...new Set(pool)]);
+    preview(true);
+  }
+  store(config);
+  draw();
+  saving++;
+  queue = queue.then(() => post(part)).then(() => { failed = false; }, () => { failed = true; }).then(() => { saving--; state(); });
+}
+
+$('cats').onclick = e => {
+  const b = e.target.closest('button');
+  // Wait for the saved messages before changing them, so an old copy never replaces them
+  if (!b || !synced) return;
+  if (b.dataset.e) { openTheme(b.dataset.e); return; }
+  const v = b.dataset.v, cats = config.cats.includes(v) ? config.cats.filter(c => c !== v) : [...config.cats, v];
+  if (cats.length) change({ cats });
+  if (v === 'own' && cats.includes('own') && !config.custom.length) { openTheme('own'); openEditor(-1); }
+};
+$('sound').onclick = e => {
+  const b = e.target.closest('button');
+  if (!b) return;
+  audio.unlock();
+  audio.play(b.dataset.v).catch(() => {});
+  if (b.dataset.v !== 'off') preview(true);
+  if (!synced || b.dataset.v !== config.sound) change({ sound: b.dataset.v });
+};
+for (const key in CHOICES) $(key).onclick = e => {
+  const b = e.target.closest('button');
+  if (!b) return;
+  const value = CHOICES[key].find(([v]) => String(v) === b.dataset.v)[0];
+  if (!synced || value !== config[key]) change({ [key]: value });
+};
+$('original').onclick = () => change(ORIGINAL);
+
+// Messages in one theme
+let theme = '', editing = -1, big;
+function openTheme(k) {
+  theme = k;
+  $('sheetName').textContent = CATS.find(c => c[0] === k)[1];
+  $('reset').hidden = k === 'own' || !(config.library || {})[k];
+  $('lines').textContent = '';
+  messagesOf(k).forEach((text, i) => {
+    const li = document.createElement('li'), b = document.createElement('button'), edit = document.createElement('span');
+    b.textContent = text;
+    edit.textContent = 'Edit';
+    b.append(edit);
+    b.onclick = () => openEditor(i);
+    li.append(b);
+    $('lines').append(li);
+  });
+  if (!$('theme-sheet').open) $('theme-sheet').showModal();
+}
+function saveTheme(list) {
+  change(theme === 'own' ? { custom: list } : { library: { ...config.library, [theme]: list } });
+  openTheme(theme);
+}
+$('write').onclick = () => openEditor(-1);
+$('sheetDone').onclick = () => $('theme-sheet').close();
+$('reset').onclick = () => {
+  const library = { ...config.library };
+  delete library[theme];
+  change({ library });
+  openTheme(theme);
+};
+
+// One message, shown exactly as the TV will show it
+function openEditor(i) {
+  editing = i;
+  $('text').value = i < 0 ? '' : messagesOf(theme)[i];
+  $('del').hidden = i < 0;
+  $('editor').showModal();
+  if (big) { big.opts.cols = config.cols; big._initCells(); big.setTheme(look(config)); }
+  else big = new Board($('big'), { rows: 6, cols: config.cols, theme: look(config), width: 1280, height: 720 });
+  show();
+  $('text').focus();
+}
+function show() {
+  const text = tidy($('text').value), lines = text ? wrap(text, config.cols) : [], gaps = [...new Set(text.replace(/\s/g, ''))].filter(ch => !CHARSET.includes(ch));
+  big.setNow(text ? page([text], 0, config).lines : []);
+  $('fit').textContent = lines.length > 6 ? 'Too long. Only the first 6 lines fit.'
+    : gaps.length ? `The board can't show ${gaps.join(' ')}`
+    : lines.length ? `${lines.length} of 6 lines. Press return to start a new line.` : 'Long messages move to the next line by themselves.';
+  $('keep').disabled = $('now').disabled = !text || lines.length > 6;
+}
+$('text').oninput = show;
+$('cancel').onclick = () => $('editor').close();
+$('keep').onclick = () => {
+  const text = tidy($('text').value), list = [...messagesOf(theme)];
+  if (editing < 0) list.unshift(text); else list[editing] = text;
+  $('editor').close();
+  saveTheme([...new Set(list)]);
+};
+$('del').onclick = () => { $('editor').close(); saveTheme(messagesOf(theme).filter((_, i) => i !== editing)); };
+$('now').onclick = () => post({ show: tidy($('text').value) }).then(() => { $('fit').textContent = tvs ? 'It is on the TV now.' : 'The TV page is not open.'; }, () => { $('fit').textContent = 'Not sent. Try again.'; });
+
+// 4K pictures for Art Mode, drawn by the same code as the TV board
+let files = [];
+$('make').onclick = async () => {
+  const button = $('make');
+  button.disabled = true;
+  button.textContent = 'Making pictures';
+  $('artNote').textContent = '';
+  try {
+    await boardFonts();
+    const list = shuffle([...config.messages]), canvas = document.createElement('canvas');
+    const board = new Board(canvas, { rows: 6, cols: config.cols, theme: look(config), width: 3840, height: 2160 });
+    files = [];
+    $('art').querySelectorAll('img').forEach(img => URL.revokeObjectURL(img.src));
+    $('art').textContent = '';
+    for (let n = 0, from = 0; n < 5; n++) {
+      const now = page(list, from, config);
+      from = now.next;
+      board.setNow(now.lines);
+      const blob = await new Promise(done => canvas.toBlob(done, 'image/jpeg', 0.92));
+      const file = new File([blob], `departures-${n + 1}.jpg`, { type: 'image/jpeg' });
+      const link = document.createElement('a'), img = document.createElement('img');
+      img.src = link.href = URL.createObjectURL(file);
+      link.download = file.name;
+      img.alt = 'Board picture ' + (n + 1);
+      link.append(img);
+      $('art').append(link);
+      files.push(file);
+    }
+    canvas.width = canvas.height = 0;
+    $('art').hidden = $('save').hidden = false;
+  } catch { $('artNote').textContent = 'The pictures could not be made. Check your connection and try again.'; }
+  button.disabled = false;
+  button.textContent = files.length ? 'Make 5 new pictures' : 'Make 5 pictures';
+};
+$('save').onclick = async () => {
+  if (navigator.canShare && navigator.canShare({ files })) {
+    try { await navigator.share({ files }); } catch (e) { if (e.name !== 'AbortError') $('artNote').textContent = 'Press and hold a picture to save it.'; }
+  } else $('art').querySelectorAll('a').forEach((a, i) => setTimeout(() => a.click(), i * 300));
+};
+
+// The top of the page shows the board itself, in small
+let at = 0, timer;
+function preview(restart) {
+  clearTimeout(timer);
+  if (restart) at = 0;
+  const list = config.messages, lines = list.length ? wrap(list[at++ % list.length], 14) : [];
+  if (matchMedia('(prefers-reduced-motion:reduce)').matches) mini.setNow(lines);
+  else mini.showTexts(lines);
+  timer = setTimeout(preview, 6000);
+}
+
+config = fill({ ...config, ...load() });
+draw();
+boardFonts().then(() => { mini.atlas.clear(); preview(); });
+connect('phone', m => {
+  if ('tvs' in m) { tvs = m.tvs; old = m.old; }
+  if (m.config) synced = true;
+  if (m.config && !saving) {
+    const fresh = fill(m.config), changed = String(fresh.messages) !== String(config.messages);
+    config = fresh;
+    store(config);
+    draw();
+    if (changed) preview(true);
+  }
+  state();
+}, up => { online = up; state(); });
+</script>
+</body>
+</html>

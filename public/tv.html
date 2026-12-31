@@ -1,0 +1,242 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Flipwall</title>
+<link rel="icon" type="image/png" href="icon.png">
+<link rel="manifest" href="app.webmanifest">
+<link rel="preload" href="dm-mono.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="shared.css">
+<style>
+@font-face{font-family:'DM Mono';src:url(dm-mono.woff2) format('woff2');font-weight:500}
+@font-face{font-family:'Schibsted Grotesk';src:url(schibsted.woff2) format('woff2');font-weight:700}
+html,body{height:100%;overflow:hidden;background:#0A0A0C}
+canvas{position:fixed;top:0;left:0;display:block}
+#hud {
+  position: fixed; bottom: 24px; left: 50%; transform: translateX(-50%);
+  display: flex; gap: 20px; align-items: center;
+  font-family: 'DM Mono', monospace; font-size: 11px;
+  color: #2A2B30; letter-spacing: 1.5px; text-transform: uppercase;
+  z-index: 5; pointer-events: none;
+  opacity: 0; transition: opacity 0.4s;
+}
+body:hover #hud { opacity: 1; }
+
+#settings-btn {
+  position: fixed; top: 20px; right: 24px;
+  width: 44px; height: 44px; border-radius: 50%;
+  background: rgba(255,255,255,0.08); border: 1px solid rgba(255,255,255,0.12);
+  color: #868991; font-size: 20px; cursor: pointer;
+  opacity: 0; transition: opacity 0.3s;
+  display: flex; align-items: center; justify-content: center;
+  z-index: 6;
+}
+body:hover #settings-btn { opacity: 1; }
+#settings-btn:hover { background: rgba(200,151,74,0.2); color: #C8974A; }
+#settings{z-index:10;position:fixed;top:0;left:0;width:100%;height:100%;background:var(--yellow);overflow:auto;font-size:2.4vh}
+[hidden]{display:none!important}
+.bar{background:var(--ink);color:#fff;display:flex;align-items:center;justify-content:space-between;padding:3.2vh 5vw}
+h1{font-size:5.6vh;line-height:1.05}
+#show,#original{background:var(--yellow);color:var(--ink);font-weight:800;font-size:2.8vh;border-radius:1.6vh;padding:1.8vh 3.6vh}
+.two{display:grid;grid-template-columns:1fr 1.15fr 1.15fr;gap:3.4vw;padding:2.8vh 4vw}
+h2{font-size:3.4vh;line-height:1.1;margin-bottom:1.6vh}
+.row{min-height:11vh;padding:1.2vh 0;grid-template-columns:6.4vh minmax(0,1fr);gap:2vh}
+.row b{font-size:2.9vh}
+.dot{width:6.4vh;height:6.4vh}.dot svg{width:3.2vh;height:3.2vh}
+#original{background:var(--ink);color:var(--yellow);width:100%;text-align:center;margin:3vh 0 1.6vh}
+#sound{border-bottom:2px solid var(--ink)}
+.set{margin-bottom:1.7vh}.set p{font-weight:800;margin-bottom:1vh}
+.seg button{min-height:6.4vh}
+#shade{position:fixed;top:0;left:0;width:100%;height:100%;background:#000;opacity:0;pointer-events:none;transition:opacity 1.5s}
+/* A black layer: about 27%, 10% and 3% of the normal light on a typical screen */
+.gallery #shade{opacity:.45}
+.gallery.evening #shade{opacity:.65}
+.gallery.night #shade{opacity:.8}
+.clean:not(.awake) #hud,.clean:not(.awake) #settings-btn{opacity:0!important}
+.clean:not(.awake){cursor:none}
+</style>
+</head>
+<body>
+<canvas id="board"></canvas>
+<div id="shade"></div>
+<div id="hud"><span>CLICK/OK &rarr; settings</span><span>SPC pause</span><span>N next</span><span>M mute</span></div>
+<button id="settings-btn" title="Settings">&#9881;</button>
+<div id="settings" hidden>
+  <div class="bar"><h1>Flipwall</h1><button id="show">Show the board</button></div>
+  <div class="two">
+    <div><h2>Sound</h2><div id="sound"></div>
+      <button id="original">Back to original</button>
+    </div>
+    <div><h2>Look</h2>
+      <div class="set"><p>Flap style</p><div class="seg" id="style"></div></div>
+      <div class="set"><p>Brick colours</p><div class="seg six" id="bricks"></div></div>
+      <div class="set"><p>Colour</p><div class="seg" id="theme"></div></div>
+      <div class="set"><p>Background</p><div class="seg" id="ground"></div></div>
+      <div class="set"><p>Letter size</p><div class="seg" id="cols"></div></div>
+      <div class="set"><p>Depth and shadow</p><div class="seg" id="depth"></div></div>
+    </div>
+    <div><h2>More</h2>
+      <div class="set"><p>Mode</p><div class="seg" id="mode"></div></div>
+      <div class="set"><p>How dim</p><div class="seg" id="dim"></div></div>
+      <div class="set"><p>New messages every</p><div class="seg" id="cycle"></div></div>
+      <div class="set"><p>Spacing</p><div class="seg" id="space"></div></div>
+      <div class="set"><p>Padding around the board</p><div class="seg" id="pad"></div></div>
+      <div class="set"><p>Text</p><div class="seg" id="align"></div></div>
+      <p>To change the messages, open <b id="url"></b> on your phone</p>
+    </div>
+  </div>
+</div>
+<script src="shared.js"></script>
+<script src="board.js"></script>
+<script>
+const $ = id => document.getElementById(id);
+const audio = player();
+let config = Object.assign({ style: 'classic', mode: 'live', dim: 'day', theme: 'black', cols: 22, depth: 'flat', space: 'normal', pad: 'medium', align: 'left', ground: 'normal', bricks: 'toybox', cycle: 30, sound: 'verysoft', messages: ['HAVE A GREAT DAY'] }, load());
+
+const board = new Board($('board'), { rows: 6, cols: config.cols, theme: look(config) });
+let next = 0, timer = 0;
+
+// Gallery mode: dimmed, silent, one change every 10 minutes and nothing drawn in between
+const gallery = () => config.mode === 'gallery';
+const wait = () => gallery() ? 600000 : config.cycle * 1000;
+
+function change() {
+  clearTimeout(timer);
+  timer = setTimeout(change, wait());
+  if (board.paused || !$('settings').hidden) return;
+  const now = page(config.messages, next, config);
+  next = now.next;
+  flip(now.lines);
+}
+
+function flip(lines) {
+  board.showTexts(lines);
+  const flaps = board.cells.flat().map(cell => cell.flap).filter(Boolean);
+  if (!flaps.length || config.sound === 'off' || gallery()) return;
+  const ms = Math.max(...flaps.map(f => f.delay + f.remaining * FOLD.step + FOLD.final));
+  if (audio.ready()) audio.play(config.sound, ms / 1000).catch(() => {});
+  else audio.unlock();
+}
+
+// Hide the on-screen button and hints when the picture should stand alone
+function dress() {
+  document.body.classList.toggle('gallery', gallery());
+  for (const level of ['evening', 'night']) document.body.classList.toggle(level, config.dim === level);
+  document.body.classList.toggle('clean', gallery() || ['pitch', 'dots', 'bricks'].includes(config.style));
+}
+
+function setSound(sound) {
+  if (sound === 'off') audio.stop(); else audio.get(sound).catch(() => {});
+}
+
+function apply(fresh) {
+  const old = config;
+  config = Object.assign({}, config, fresh);
+  store(config);
+  mark();
+  dress();
+  showChoices(config, (key, on) => { $(key).parentNode.hidden = !on; });
+  setSound(gallery() ? 'off' : config.sound);
+  const theme = look(config);
+  if (board.opts.theme !== theme) board.setTheme(theme);
+  if (old.cols !== config.cols) { board.opts.cols = config.cols; board._initCells(); board._resize(); }
+  const content = String(old.messages) !== String(config.messages);
+  if (content) next = 0;
+  // A new style or sound flips the board once, so you see or hear it straight away
+  if (content || old.style !== config.style || old.bricks !== config.bricks || old.pad !== config.pad || old.align !== config.align || old.cols !== config.cols || (old.sound !== config.sound && config.sound !== 'off')) change();
+  else if (old.cycle !== config.cycle || old.mode !== config.mode) { clearTimeout(timer); timer = setTimeout(change, wait()); }
+}
+
+// Settings screen
+$('sound').innerHTML = SOUNDS.map(([v, name, about]) => `<button class="row" data-k="sound" data-v="${v}"><span class="dot">${TICK}</span><span><b>${name}</b>${about}</span></button>`).join('');
+for (const key in CHOICES) $(key).innerHTML = CHOICES[key].map(([v, name]) => `<button data-k="${key}" data-v="${v}">${name}</button>`).join('');
+$('url').textContent = location.host;
+const mark = () => document.querySelectorAll('[data-k]').forEach(b => b.classList.toggle('on', String(config[b.dataset.k]) === b.dataset.v));
+
+function toggleSettings(open) {
+  $('settings').hidden = !open;
+  if (open) { audio.stop(); $('show').focus(); } else change();
+}
+$('show').onclick = () => { audio.unlock().then(change); toggleSettings(false); };
+$('settings').addEventListener('click', e => {
+  const b = e.target.closest('[data-k]');
+  if (!b) return;
+  const key = b.dataset.k, value = key === 'sound' ? b.dataset.v : CHOICES[key].find(([v]) => String(v) === b.dataset.v)[0];
+  apply({ [key]: value });
+  post({ [key]: value }).catch(() => {});
+  if (key === 'sound') { audio.unlock(); audio.play(value).catch(() => {}); }
+});
+
+$('original').onclick = () => { apply(ORIGINAL); post(ORIGINAL).catch(() => {}); };
+$('board').onclick = $('settings-btn').onclick = () => toggleSettings(true);
+
+function moveFocus(dx, dy) {
+  const here = document.activeElement.getBoundingClientRect(), x = here.left + here.width / 2, y = here.top + here.height / 2;
+  let best, score = Infinity;
+  document.querySelectorAll('#settings button').forEach(b => {
+    if (b === document.activeElement) return;
+    const r = b.getBoundingClientRect(), ax = r.left + r.width / 2 - x, ay = r.top + r.height / 2 - y;
+    const along = ax * dx + ay * dy, across = Math.abs(ax * dy) + Math.abs(ay * dx);
+    if (along > 5 && along + across * 2 < score) { score = along + across * 2; best = b; }
+  });
+  if (best) best.focus();
+}
+const ARROWS = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] };
+document.addEventListener('keydown', e => {
+  const open = !$('settings').hidden;
+  if (['Escape', 'Backspace', 'GoBack', 'BrowserBack'].includes(e.key)) { e.preventDefault(); toggleSettings(!open); return; }
+  if (open) {
+    if (ARROWS[e.key]) { e.preventDefault(); moveFocus(...ARROWS[e.key]); }
+    return;
+  }
+  if (e.key === 'Enter') { e.preventDefault(); toggleSettings(true); }
+  else if (e.key === ' ') { e.preventDefault(); board.paused = !board.paused; }
+  else if (e.key === 'n' || e.key === 'N') change();
+  else if (e.key === 'm' || e.key === 'M') {
+    const sound = config.sound === 'off' ? 'verysoft' : 'off';
+    audio.unlock();
+    apply({ sound });
+    post({ sound }).catch(() => {});
+  }
+});
+
+mark();
+showChoices(config, (key, on) => { $(key).parentNode.hidden = !on; });
+setSound(config.sound);
+dress();
+// Letters are painted once and reused, so wait for the fonts before the first flip
+boardFonts().then(() => { board.atlas.clear(); board._full = true; board._draw(); if (!timer) change(); });
+let asleep;
+document.addEventListener('mousemove', () => {
+  document.body.classList.add('awake');
+  clearTimeout(asleep);
+  asleep = setTimeout(() => document.body.classList.remove('awake'), 3000);
+});
+connect('tv&auto=1', m => {
+  if (m.config) apply(m.config);
+  // One message sent from the phone, on its own until the next change
+  if (m.show && $('settings').hidden) { clearTimeout(timer); timer = setTimeout(change, Math.max(20000, config.cycle * 1000)); flip(page([m.show], 0, config).lines); }
+}, up => {
+  if (up) { checkVersion(); setTimeout(checkVersion, 90000); }
+});
+
+// Publishing a new version drops the connection, so look for one when it comes back.
+// Look again later too, because a new version takes a moment to reach every server.
+let version;
+async function checkVersion() {
+  if (DEMO) return;
+  try {
+    const found = (await Promise.all(['/tv', '/board.js', '/shared.js', '/shared.css'].map(async file => {
+      const r = await fetch(file, { cache: 'no-store' });
+      if (!r.ok) throw new Error(r.status);
+      return r.text();
+    }))).join();
+    if (version && version !== found) location.reload();
+    version = found;
+  } catch {}
+}
+setInterval(checkVersion, 3600000);
+</script>
+</body>
+</html>

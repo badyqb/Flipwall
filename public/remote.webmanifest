@@ -1,0 +1,1 @@
+{"name": "Flipwall remote", "short_name": "Flipwall", "start_url": "/", "display": "standalone", "background_color": "#ffc917", "theme_color": "#141414", "icons": [{"src": "/icon.png", "sizes": "512x512", "type": "image/png", "purpose": "any maskable"}]}

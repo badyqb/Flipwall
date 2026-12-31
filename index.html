@@ -1,0 +1,79 @@
+<!DOCTYPE html>
+<!-- The online demo. It runs the real TV and phone pages side by side, and keeps every change in this tab -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Flipwall: a split-flap board for your TV</title>
+<meta name="description" content="Try a split-flap board for the TV you already have. Change it on the phone and watch the TV.">
+<link rel="icon" type="image/png" href="public/icon.png">
+<style>
+@font-face{font-family:Figtree;src:url(public/figtree.woff2) format('woff2');font-weight:300 900;font-display:swap}
+*{box-sizing:border-box;margin:0}
+body{background:#e9e5dc;color:#141414;font:500 17px/1.45 Figtree,system-ui,sans-serif;min-height:100vh;display:flex;flex-direction:column;justify-content:center;padding:32px clamp(16px,4vw,64px)}
+main{width:100%;max-width:1360px;margin:auto}
+header{display:flex;align-items:end;justify-content:space-between;gap:24px;margin-bottom:28px}
+h1{font-size:clamp(26px,3vw,40px);line-height:1.1;font-weight:800;letter-spacing:-.02em}
+header p{margin-top:8px}
+a{color:inherit;font-weight:700;text-underline-offset:3px;white-space:nowrap;padding:12px 0}
+a:focus-visible{outline:3px solid #141414;outline-offset:3px}
+.room{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:clamp(20px,3vw,48px);align-items:center}
+.tv{border:clamp(8px,1.1vw,16px) solid #a98158;border-top-color:#b78f66;border-bottom-color:#94704b;box-shadow:0 2px 0 #7d5d3d,0 18px 30px -12px rgba(60,40,20,.45);background:#000}
+.screen{position:relative;aspect-ratio:16/9;overflow:hidden}
+iframe{border:0;display:block}
+#tv{position:absolute;top:0;left:0;width:1280px;height:720px;transform-origin:0 0}
+.phone{width:372px;height:min(720px,80vh);border:9px solid #141414;border-radius:38px;overflow:hidden;background:#141414}
+#phone{width:100%;height:100%}
+@media(max-width:900px){
+  /* One screen: the TV stays put and only the controls scroll */
+  body{display:block;padding:0;height:100vh;height:100dvh;min-height:0;overflow:hidden}
+  main{height:100%;display:flex;flex-direction:column}
+  header{align-items:center;gap:16px;margin:0;padding:10px 16px}
+  h1{font-size:19px;line-height:1.2}
+  header p{display:none}
+  header a{font-size:15px}
+  .room{flex:1;min-height:0;display:flex;flex-direction:column;align-items:stretch;gap:16px}
+  .tv{width:calc(100% - 32px);max-width:calc(45vh * 16 / 9);margin:0 auto;border-width:8px;flex:none;box-shadow:0 2px 0 #7d5d3d,0 8px 14px -8px rgba(60,40,20,.5)}
+  .phone{width:auto;height:auto;flex:1;min-height:0;border:0;border-radius:0}
+}
+@media(max-width:900px) and (max-height:500px){
+  .room{flex-direction:row;align-items:flex-start;padding-left:16px}
+  .tv{width:auto;max-width:none;flex:1;margin:0}
+  .phone{flex:none;width:44%;height:100%}
+}
+</style>
+</head>
+<body>
+<main>
+  <header>
+    <div><h1>A split-flap board for the TV you already have</h1><p>Change anything on the phone and watch the TV. Nothing you do here is saved.</p></div>
+    <a href="https://github.com/badyqb/Flipwall">Make your own</a>
+  </header>
+  <div class="room">
+    <div class="tv"><div class="screen"><iframe id="tv" title="The TV" allow="autoplay"></iframe></div></div>
+    <div class="phone"><iframe id="phone" title="The phone remote" allow="autoplay"></iframe></div>
+  </div>
+</main>
+<script>
+let config = { style: 'classic', mode: 'live', dim: 'day', theme: 'black', cols: 22, depth: 'soft', space: 'normal', pad: 'medium', align: 'left', ground: 'normal', bricks: 'toybox', cycle: 15, sound: 'off', cats: ['own'], library: {},
+  custom: ['HELLO', 'THIS IS YOUR TV', 'TRY ANOTHER STYLE', 'OR WRITE A MESSAGE'],
+  messages: ['HELLO', 'THIS IS YOUR TV', 'TRY ANOTHER STYLE', 'OR WRITE A MESSAGE'] };
+const tv = document.getElementById('tv'), phone = document.getElementById('phone');
+// Stands in for the server: passes each change to both screens
+const send = (screen, data) => screen.contentWindow.postMessage(data, '*');
+addEventListener('message', ({ source, data }) => {
+  const from = [tv, phone].find(screen => screen.contentWindow === source);
+  if (!from || !data) return;
+  if (data.ready) { send(from, { config, tvs: 1, old: 0 }); return; }
+  if (!data.change) return;
+  const { show, ...change } = data.change;
+  if (show) { send(tv, { show }); return; }
+  config = { ...config, ...change };
+  for (const screen of [tv, phone]) send(screen, { config, tvs: 1, old: 0 });
+});
+new ResizeObserver(([box]) => { tv.style.transform = `scale(${box.contentRect.width / 1280})`; }).observe(tv.parentNode);
+tv.src = 'public/tv.html#demo';
+phone.src = 'public/index.html#demo' + (matchMedia('(max-width:900px)').matches ? '-small' : '');
+</script>
+</body>
+</html>

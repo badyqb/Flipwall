@@ -1,0 +1,14 @@
+Board design: sizes, colours and fold adapted from Split-Flap Board by Matthew MacLaine
+https://github.com/MMacLaine/split-flap
+MIT License, Copyright (c) 2026 Matthew MacLaine
+
+Flap recording: FlipOff by magnum6actual, edited for volume and tone
+https://github.com/magnum6actual/flipoff
+MIT License
+
+Typefaces, all under the SIL Open Font License 1.1:
+Figtree, Copyright 2022 The Figtree Project Authors
+DM Mono, Copyright 2020 The DM Mono Project Authors
+Schibsted Grotesk, Copyright 2023 The Schibsted-Grotesk Project Authors
+
+Full licence texts are in the licenses folder of the source code.
